@@ -37,11 +37,15 @@ const muteBtn = document.getElementById("mute-toggle-btn");
 
 const groupDisplay = document.getElementById("group-timer-display");
 const groupSub = document.getElementById("group-timer-sub");
+const groupHoursInput = document.getElementById("group-hours-input");
 const groupMinutesInput = document.getElementById("group-minutes-input");
+const groupSecondsInput = document.getElementById("group-seconds-input");
 
 const personalDisplay = document.getElementById("personal-timer-display");
 const personalSub = document.getElementById("personal-timer-sub");
+const personalHoursInput = document.getElementById("personal-hours-input");
 const personalMinutesInput = document.getElementById("personal-minutes-input");
+const personalSecondsInput = document.getElementById("personal-seconds-input");
 
 const myTaskListEl = document.getElementById("my-task-list");
 const othersListEl = document.getElementById("others-list");
@@ -55,6 +59,14 @@ const alarmAudio = document.getElementById("alarm-audio");
 
 function participantRef(uid) {
   return doc(db, "room", "main", "participants", uid);
+}
+
+// 시/분/초 입력 3개를 합쳐 총 초로 변환 (최소 1초 보장)
+function readHmsSeconds(hoursEl, minutesEl, secondsEl) {
+  const h = Math.max(0, parseInt(hoursEl.value, 10) || 0);
+  const m = Math.max(0, Math.min(59, parseInt(minutesEl.value, 10) || 0));
+  const s = Math.max(0, Math.min(59, parseInt(secondsEl.value, 10) || 0));
+  return Math.max(1, h * 3600 + m * 60 + s);
 }
 
 // ---------- 프로필 캐시 ----------
@@ -124,8 +136,8 @@ async function writeGroupTimer(patch) {
 }
 
 document.getElementById("group-start-btn").addEventListener("click", () => {
-  const minutes = Math.max(1, parseInt(groupMinutesInput.value, 10) || 25);
-  const duration = remainingSeconds(groupTimerState) > 0 ? remainingSeconds(groupTimerState) : minutes * 60;
+  const inputSeconds = readHmsSeconds(groupHoursInput, groupMinutesInput, groupSecondsInput);
+  const duration = remainingSeconds(groupTimerState) > 0 ? remainingSeconds(groupTimerState) : inputSeconds;
   const endTime = Timestamp.fromMillis(Date.now() + duration * 1000);
   writeGroupTimer({ running: true, endTime, duration, startedBy: currentUser.uid });
 });
@@ -134,8 +146,8 @@ document.getElementById("group-pause-btn").addEventListener("click", () => {
   writeGroupTimer({ running: false, endTime: null, duration: remaining, startedBy: currentUser.uid });
 });
 document.getElementById("group-reset-btn").addEventListener("click", () => {
-  const minutes = Math.max(1, parseInt(groupMinutesInput.value, 10) || 25);
-  writeGroupTimer({ running: false, endTime: null, duration: minutes * 60, startedBy: currentUser.uid });
+  const inputSeconds = readHmsSeconds(groupHoursInput, groupMinutesInput, groupSecondsInput);
+  writeGroupTimer({ running: false, endTime: null, duration: inputSeconds, startedBy: currentUser.uid });
 });
 
 // ---------- 개인 타이머 ----------
@@ -160,9 +172,9 @@ async function writePersonalTimer(patch) {
 }
 
 document.getElementById("personal-start-btn").addEventListener("click", () => {
-  const minutes = Math.max(1, parseInt(personalMinutesInput.value, 10) || 25);
+  const inputSeconds = readHmsSeconds(personalHoursInput, personalMinutesInput, personalSecondsInput);
   const existing = myParticipant?.personalTimer;
-  const duration = remainingSeconds(existing) > 0 ? remainingSeconds(existing) : minutes * 60;
+  const duration = remainingSeconds(existing) > 0 ? remainingSeconds(existing) : inputSeconds;
   const endTime = Timestamp.fromMillis(Date.now() + duration * 1000);
   writePersonalTimer({ running: true, endTime, duration });
 });
@@ -171,8 +183,8 @@ document.getElementById("personal-pause-btn").addEventListener("click", () => {
   writePersonalTimer({ running: false, endTime: null, duration: remaining });
 });
 document.getElementById("personal-reset-btn").addEventListener("click", () => {
-  const minutes = Math.max(1, parseInt(personalMinutesInput.value, 10) || 25);
-  writePersonalTimer({ running: false, endTime: null, duration: minutes * 60 });
+  const inputSeconds = readHmsSeconds(personalHoursInput, personalMinutesInput, personalSecondsInput);
+  writePersonalTimer({ running: false, endTime: null, duration: inputSeconds });
 });
 
 // ---------- 알람 ----------
