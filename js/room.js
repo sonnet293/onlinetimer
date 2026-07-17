@@ -188,7 +188,8 @@ function triggerAlarmOnce(key) {
 muteBtn.addEventListener("click", async () => {
   const nextMuted = !myUserData?.muted;
   myUserData = { ...myUserData, muted: nextMuted };
-  muteBtn.textContent = nextMuted ? "🔕" : "🔔";
+  muteBtn.textContent = nextMuted ? "🔕 무음 모드" : "🔔 알림 켜짐";
+  muteBtn.classList.toggle("muted", nextMuted);
   await setDoc(doc(db, "users", currentUser.uid), { muted: nextMuted }, { merge: true });
 });
 
@@ -415,7 +416,8 @@ onAuthStateChanged(auth, async (user) => {
   const uSnap = await getDoc(doc(db, "users", user.uid));
   myUserData = uSnap.exists() ? uSnap.data() : { muted: false };
   myAvatarEl.src = myUserData.photoURL || DEFAULT_AVATAR;
-  muteBtn.textContent = myUserData.muted ? "🔕" : "🔔";
+  muteBtn.textContent = myUserData.muted ? "🔕 무음 모드" : "🔔 알림 켜짐";
+  muteBtn.classList.toggle("muted", !!myUserData.muted);
 
   await markOnline();
   startHeartbeat();

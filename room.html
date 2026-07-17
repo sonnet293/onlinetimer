@@ -12,7 +12,6 @@
       <button class="btn btn-ghost" id="leave-room-btn">← 메인</button>
       <div class="topbar-title">스터디 룸</div>
       <div class="topbar-actions">
-        <button class="btn btn-icon" id="mute-toggle-btn" title="무음 모드">🔔</button>
         <img id="my-avatar" class="avatar" src="" alt="내 프로필" />
       </div>
     </header>
@@ -23,7 +22,10 @@
       <div class="room-grid">
         <div style="display:flex;flex-direction:column;gap:12px;">
           <section class="card timer-block">
-            <h2 style="align-self:flex-start;">전체 동시 타이머</h2>
+            <div class="row space-between" style="width:100%;">
+              <h2 style="margin:0;">전체 동시 타이머</h2>
+              <button class="btn btn-ghost mute-btn" id="mute-toggle-btn" title="무음 모드">🔔 알림 켜짐</button>
+            </div>
             <div class="timer-display" id="group-timer-display">00:00</div>
             <p class="timer-sub" id="group-timer-sub">대기 중</p>
             <div class="timer-controls">
