@@ -27,6 +27,23 @@
 5. **본인도 friends에 등록**
    - owner 본인은 `isOwner()`로 자동 인정되어 별도 등록 없이도 룸에 접근 가능합니다. (규칙의 `isFriend()`가 owner를 포함)
 
+## 1-1. Realtime Database 설정 (온라인 상태 표시용)
+
+접속 여부(온라인/오프라인)는 Firestore가 아니라 Realtime Database로 관리합니다. 연결이 끊기면
+서버가 자동으로 offline을 기록해주는 `onDisconnect` 기능을 쓰기 위함이며, 주기적인 폴링(하트비트)
+쓰기가 없어 Firestore 무료 한도(특히 읽기 팬아웃)를 아낄 수 있습니다.
+
+1. Firebase 콘솔 → **Realtime Database** → 데이터베이스 만들기.
+   - 위치(리전)를 선택하면 상단에 `https://프로젝트ID-default-rtdb.리전.firebasedatabase.app` 형태의 URL이 표시됩니다. 이 URL을 복사해두세요.
+2. `js/firebase.js`의 `firebaseConfig.databaseURL` 값을 방금 복사한 URL로 교체합니다.
+   ```js
+   databaseURL: "https://timer-bfa52-default-rtdb.REGION.firebasedatabase.app",
+   ```
+3. **보안 규칙 배포**: Realtime Database → 규칙(Rules) 탭 → 이 저장소의 `database.rules.json` 내용을 그대로 붙여넣고 게시.
+   - Firestore의 `friends` 목록까지는 RTDB 규칙에서 직접 검사할 수 없어서, 규칙은 "로그인한 계정이면 읽기 가능 / 본인 uid 경로에만 쓰기 가능"으로 단순화했습니다. 이 앱은 가입 자체가 콘솔에서 owner가 직접 만들어준 계정만 가능하므로(=사실상 친구만 로그인 가능), 온라인/오프라인이라는 민감하지 않은 정보에 한해 허용 가능한 트레이드오프입니다.
+
+> 참고: 룸(`room.html`)에 입장할 때만 `status/{uid}` 경로에 온라인 상태가 기록되고, 나가거나 연결이 끊기면 자동으로 offline 처리됩니다. 룸의 과제/타이머 데이터는 그대로 Firestore에 남아 있습니다.
+
 ## 2. 친구 추가하는 방법 (운영 중)
 
 1. Firebase 콘솔 → Authentication → Users에서 친구용 이메일/비밀번호 계정을 만들어 전달.

@@ -2,6 +2,7 @@
 import {
   auth,
   db,
+  rtdb,
   onAuthStateChanged,
   signOut,
   doc,
@@ -11,6 +12,8 @@ import {
   collection,
   serverTimestamp,
   deleteDoc,
+  dbRef,
+  onValue,
 } from "./firebase.js";
 import { uploadAvatar } from "./supabase.js";
 import { DEFAULT_AVATAR } from "./constants.js";
@@ -193,25 +196,23 @@ function renderParticipants(items) {
 }
 
 function watchParticipants() {
-  const ref = collection(db, "room", "main", "participants");
-  onSnapshot(
-    ref,
+  onValue(
+    dbRef(rtdb, "status"),
     async (snap) => {
       const now = Date.now();
+      const all = snap.val() || {};
       const rows = [];
-      for (const d of snap.docs) {
-        const data = d.data();
-        const lastSeenMs = data.lastSeen?.toMillis ? data.lastSeen.toMillis() : 0;
-        const isOnline = !!data.online && now - lastSeenMs < 20000;
-        if (!data.online && now - lastSeenMs > 5 * 60 * 1000) continue; // 오래된 기록은 목록에서 제외
+      for (const uid of Object.keys(all)) {
+        const data = all[uid];
+        if (!data.online && now - (data.lastSeen || 0) > 5 * 60 * 1000) continue; // 오래된 기록은 목록에서 제외
         let profile = {};
         try {
-          const uSnap = await getDoc(doc(db, "users", d.id));
+          const uSnap = await getDoc(doc(db, "users", uid));
           if (uSnap.exists()) profile = uSnap.data();
         } catch (e) {
           /* 권한 없으면 무시 */
         }
-        rows.push({ uid: d.id, online: isOnline, nickname: profile.nickname, photoURL: profile.photoURL });
+        rows.push({ uid, online: !!data.online, nickname: profile.nickname, photoURL: profile.photoURL });
       }
       renderParticipants(rows);
     },

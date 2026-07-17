@@ -2,22 +2,23 @@
 import {
   auth,
   db,
+  rtdb,
   onAuthStateChanged,
   doc,
   getDoc,
   setDoc,
-  updateDoc,
   onSnapshot,
   collection,
-  serverTimestamp,
   Timestamp,
   runTransaction,
+  dbRef,
+  dbSet,
+  onValue,
+  onDisconnect,
+  rtdbServerTimestamp,
 } from "./firebase.js";
 import { formatSeconds, remainingSeconds, isFinished } from "./timer.js";
 import { DEFAULT_AVATAR } from "./constants.js";
-
-const HEARTBEAT_MS = 8000;
-const ONLINE_THRESHOLD_MS = 20000;
 
 let currentUser = null;
 let myUserData = null;
@@ -82,37 +83,49 @@ async function getProfile(uid) {
   }
 }
 
-// ---------- 프레즌스 ----------
-async function markOnline() {
-  await setDoc(
-    participantRef(currentUser.uid),
-    { online: true, lastSeen: serverTimestamp() },
-    { merge: true }
-  );
+// ---------- 프레즌스 (Realtime Database) ----------
+// Firestore 하트비트 폴링 대신 RTDB의 onDisconnect를 사용: 연결이 끊기면
+// 서버가 자동으로 offline을 기록해주므로 주기적인 쓰기가 필요 없다.
+function myStatusRef() {
+  return dbRef(rtdb, `status/${currentUser.uid}`);
 }
 
-async function markOffline() {
-  try {
-    await updateDoc(participantRef(currentUser.uid), { online: false });
-  } catch (e) {
-    /* best-effort */
-  }
+function markOnline() {
+  return dbSet(myStatusRef(), { online: true, lastSeen: rtdbServerTimestamp() });
 }
 
-function startHeartbeat() {
-  setInterval(() => {
-    if (hasAccess) {
-      updateDoc(participantRef(currentUser.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+function markOffline() {
+  return dbSet(myStatusRef(), { online: false, lastSeen: rtdbServerTimestamp() }).catch(() => {});
+}
+
+function setupPresence() {
+  onValue(dbRef(rtdb, ".info/connected"), (snap) => {
+    if (snap.val() !== true) return;
+    // 연결될 때마다 "끊기면 offline"을 서버에 등록한 뒤 온라인으로 표시한다.
+    onDisconnect(myStatusRef())
+      .set({ online: false, lastSeen: rtdbServerTimestamp() })
+      .then(() => markOnline());
+  });
+}
+
+function subscribePresence() {
+  onValue(dbRef(rtdb, "status"), (snap) => {
+    const all = snap.val() || {};
+    for (const uid of Object.keys(all)) {
+      if (uid === currentUser.uid) continue;
+      const { online, lastSeen } = all[uid];
+      const prev = othersData.get(uid) || {};
+      othersData.set(uid, { ...prev, online, lastSeen });
+      getProfile(uid);
     }
-  }, HEARTBEAT_MS);
+    renderOthers();
+  });
 }
 
-window.addEventListener("beforeunload", () => {
-  markOffline();
-});
 document.addEventListener("visibilitychange", () => {
+  if (!hasAccess) return;
   if (document.visibilityState === "hidden") markOffline();
-  else if (hasAccess) markOnline();
+  else markOnline();
 });
 
 // ---------- 그룹 타이머 ----------
@@ -278,9 +291,7 @@ function renderOthers() {
   for (const uid of uids) {
     const entry = othersData.get(uid);
     const profile = profileCache.get(uid) || {};
-    const now = Date.now();
-    const lastSeenMs = entry.lastSeen?.toMillis ? entry.lastSeen.toMillis() : 0;
-    const online = !!entry.online && now - lastSeenMs < ONLINE_THRESHOLD_MS;
+    const online = !!entry.online;
 
     const wrap = document.createElement("div");
     wrap.className = "task-group";
@@ -382,12 +393,8 @@ function subscribeRoom() {
             openTaskModal();
           }
         } else {
-          othersData.set(d.id, {
-            online: data.online,
-            lastSeen: data.lastSeen,
-            timer: data.personalTimer,
-            tasks: data.tasks,
-          });
+          const prev = othersData.get(d.id) || {};
+          othersData.set(d.id, { ...prev, timer: data.personalTimer, tasks: data.tasks });
           await getProfile(d.id);
         }
       }
@@ -431,7 +438,7 @@ onAuthStateChanged(auth, async (user) => {
   muteBtn.textContent = myUserData.muted ? "🔕 무음 모드" : "🔔 알림 켜짐";
   muteBtn.classList.toggle("muted", !!myUserData.muted);
 
-  await markOnline();
-  startHeartbeat();
+  setupPresence();
+  subscribePresence();
   subscribeRoom();
 });
