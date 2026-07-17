@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>룸 · 스터디 타이머</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="leave-room-btn">← 메인</button>
+      <div class="topbar-title">스터디 룸</div>
+      <div class="topbar-actions">
+        <button class="btn btn-icon" id="mute-toggle-btn" title="무음 모드">🔔</button>
+        <img id="my-avatar" class="avatar" src="" alt="내 프로필" />
+      </div>
+    </header>
+
+    <main class="container">
+      <p class="error-text center" id="access-error"></p>
+
+      <div class="room-grid">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <section class="card timer-block">
+            <h2 style="align-self:flex-start;">전체 동시 타이머</h2>
+            <div class="timer-display" id="group-timer-display">00:00</div>
+            <p class="timer-sub" id="group-timer-sub">대기 중</p>
+            <div class="timer-controls">
+              <input type="number" id="group-minutes-input" min="1" max="180" value="25" />
+              <span class="footer-note" style="padding:0;">분</span>
+              <button class="btn btn-primary" id="group-start-btn">시작</button>
+              <button class="btn btn-ghost" id="group-pause-btn">일시정지</button>
+              <button class="btn btn-danger" id="group-reset-btn">초기화</button>
+            </div>
+          </section>
+
+          <section class="card timer-block">
+            <h2 style="align-self:flex-start;">내 타이머</h2>
+            <div class="timer-display" id="personal-timer-display">00:00</div>
+            <p class="timer-sub" id="personal-timer-sub">대기 중</p>
+            <div class="timer-controls">
+              <input type="number" id="personal-minutes-input" min="1" max="180" value="25" />
+              <span class="footer-note" style="padding:0;">분</span>
+              <button class="btn btn-primary" id="personal-start-btn">시작</button>
+              <button class="btn btn-ghost" id="personal-pause-btn">일시정지</button>
+              <button class="btn btn-danger" id="personal-reset-btn">초기화</button>
+            </div>
+          </section>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <section class="card">
+            <div class="row space-between">
+              <h2 style="margin:0;">내 과제</h2>
+              <button class="btn btn-ghost" id="add-task-btn" style="padding:6px 12px;">+ 추가</button>
+            </div>
+            <ul class="task-list mt-8" id="my-task-list">
+              <li class="empty-hint">과제가 없습니다.</li>
+            </ul>
+          </section>
+
+          <section class="card">
+            <h2>룸 참여자</h2>
+            <div id="others-list">
+              <p class="empty-hint">불러오는 중...</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 과제 입력 모달 -->
+  <div class="modal-backdrop" id="task-modal-backdrop" hidden>
+    <div class="modal">
+      <h3>오늘의 과제(목표)를 입력하세요</h3>
+      <form id="task-form" class="field">
+        <input type="text" id="task-input" maxlength="80" placeholder="예: 수학 3단원 문제풀이" required />
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="task-skip-btn">나중에</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <audio id="alarm-audio" src="bgm/bgm.mp3" preload="auto"></audio>
+
+  <script type="module" src="js/room.js"></script>
+</body>
+</html>

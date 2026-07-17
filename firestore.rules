@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/config/app).data.ownerUid == request.auth.uid;
+    }
+
+    function isFriend() {
+      return signedIn() &&
+        (isOwner() || exists(/databases/$(database)/documents/friends/$(request.auth.uid)));
+    }
+
+    // 앱 전역 설정: ownerUid. Firestore 콘솔에서 수동으로만 생성/수정한다.
+    match /config/app {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // 친구(=접근 허용) 목록. 문서 ID가 곧 허용된 UID.
+    match /friends/{uid} {
+      allow read: if signedIn();
+      allow create, delete: if isOwner();
+      allow update: if false;
+    }
+
+    // 사용자 프로필
+    match /users/{uid} {
+      allow read: if isFriend();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 고정 룸 1개
+    match /room/main {
+      allow read, write: if isFriend();
+    }
+
+    match /room/main/participants/{uid} {
+      allow read: if isFriend();
+      allow write: if isFriend() && request.auth.uid == uid;
+    }
+  }
+}
